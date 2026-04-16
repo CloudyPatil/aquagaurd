@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Trophy, Award } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuthStore } from '../../stores/authStore';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
 
 export const LeaderboardPreview: React.FC = () => {
   const navigate = useNavigate();
@@ -47,18 +47,18 @@ export const LeaderboardPreview: React.FC = () => {
     );
   }
 
-  const getRankEmoji = (rank: number) => {
-    if (rank === 1) return '🥇';
-    if (rank === 2) return '🥈';
-    if (rank === 3) return '🥉';
-    return `#${rank}`;
+  const getRankStyle = (rank: number) => {
+    if (rank === 1) return 'text-yellow-500 font-bold';
+    if (rank === 2) return 'text-gray-400 font-bold';
+    if (rank === 3) return 'text-orange-400 font-bold';
+    return 'text-gray-600';
   };
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <Trophy className="text-yellow-500" size={24} />
+        <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <Trophy className="text-primary-500" size={20} />
           Top Contributors
         </h2>
         <button 
@@ -70,13 +70,13 @@ export const LeaderboardPreview: React.FC = () => {
       </div>
 
       <div className="space-y-3">
-        {topUsers.map((user, index) => (
+        {topUsers.map((user) => (
           <div 
             key={user.userId}
             className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition"
           >
-            <div className="text-2xl w-10 text-center">
-              {getRankEmoji(user.rank)}
+            <div className={`text-xl w-10 text-center ${getRankStyle(user.rank)}`}>
+              #{user.rank}
             </div>
             <div className="flex-1">
               <div className="font-medium text-gray-900">{user.name}</div>

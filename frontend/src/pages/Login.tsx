@@ -11,7 +11,7 @@ export const Login: React.FC = () => {
 
   const [step, setStep] = useState<'identifier' | 'otp' | 'name'>('identifier');
   const [identifier, setIdentifier] = useState('');
-  const [identifierType, setIdentifierType] = useState<'email' | 'phone'>('email');
+
   const [otp, setOtp] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +30,6 @@ export const Login: React.FC = () => {
 
     try {
       const type = detectType(identifier);
-      setIdentifierType(type);
 
       await authAPI.sendOTP(identifier, type);
       setStep('otp');
@@ -69,7 +68,9 @@ export const Login: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <div className="text-6xl mb-4">💧</div>
+          <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-8 h-8 bg-primary-500 rounded-full" />
+          </div>
           <h1 className="text-3xl font-bold text-primary-600">AquaGuard</h1>
           <p className="text-gray-600 mt-2">Save every drop, together</p>
         </div>

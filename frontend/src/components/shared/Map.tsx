@@ -48,8 +48,13 @@ export const Map: React.FC<MapProps> = ({
 
     const map = L.map(mapContainerRef.current).setView(center, zoom);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 19
+    }).addTo(map);
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      attribution: '',
       maxZoom: 19
     }).addTo(map);
 
@@ -96,7 +101,7 @@ export const Map: React.FC<MapProps> = ({
             align-items: center;
             justify-content: center;
           ">
-            <span style="transform: rotate(45deg); color: white; font-size: 16px;">💧</span>
+            <span style="transform: rotate(45deg); color: white; font-size: 16px;">L</span>
           </div>
         `,
         iconSize: [32, 32],

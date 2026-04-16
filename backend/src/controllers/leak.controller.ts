@@ -2,60 +2,67 @@ import { Request, Response } from 'express';
 import { LeakService } from '../services/leak.service';
 import { Severity, FlowRate, LeakCategory } from '@prisma/client';
 import { prisma } from '..';
-import { prisma } from '..';
 
 export class LeakController {
   static async createLeak(req: Request, res: Response) {
-    try {
-      if (!req.user) {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
-
-      if (!req.file) {
-        return res.status(400).json({ error: 'Photo is required' });
-      }
-
-      const {
-        latitude,
-        longitude,
-        address,
-        landmark,
-        severity,
-        category,
-        flowRate,
-        description,
-        estimatedDuration
-      } = req.body;
-
-      if (!latitude || !longitude || !address || !severity || !category || !flowRate) {
-        return res.status(400).json({ error: 'Missing required fields' });
-      }
-
-      const leak = await LeakService.createLeak({
-        photoPath: req.file.path,
-        latitude: parseFloat(latitude),
-        longitude: parseFloat(longitude),
-        address,
-        landmark,
-        severity: severity as Severity,
-        category: category as LeakCategory,
-        flowRate: flowRate as FlowRate,
-        description,
-        estimatedDuration: estimatedDuration ? parseInt(estimatedDuration) : undefined,
-        reporterId: req.user.userId
-      });
-
-      res.status(201).json({
-        success: true,
-        leak,
-        message: 'Leak reported successfully! +10 points'
-      });
-
-    } catch (error: any) {
-      console.error('Create leak error:', error);
-      res.status(500).json({ error: error.message });
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
     }
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'Photo is required' });
+    }
+
+    const {
+      latitude,
+      longitude,
+      address,
+      landmark,
+      severity,
+      category,
+      flowRate,
+      description,
+      estimatedDuration
+    } = req.body;
+
+    if (!latitude || !longitude || !address || !severity || !category || !flowRate) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    console.log('📸 File uploaded:', {
+      filename: req.file.filename,
+      path: req.file.path,
+      size: req.file.size
+    });
+
+    const leak = await LeakService.createLeak({
+      photoPath: req.file.path,
+      latitude: parseFloat(latitude),
+      longitude: parseFloat(longitude),
+      address,
+      landmark,
+      severity: severity as Severity,
+      category: category as LeakCategory,
+      flowRate: flowRate as FlowRate,
+      description,
+      estimatedDuration: estimatedDuration ? parseInt(estimatedDuration) : undefined,
+      reporterId: req.user.userId
+    });
+
+    console.log('✅ Leak created successfully:', leak.id); // ✅ DEBUG
+
+    res.status(201).json({
+      success: true,
+      leak,
+      message: 'Leak reported successfully! +10 points'
+    });
+
+  } catch (error: any) {
+    console.error('❌ Create leak error:', error); // ✅ DEBUG
+    res.status(500).json({ error: error.message || 'Failed to create leak' });
   }
+}
 
   static async getLeaks(req: Request, res: Response) {
     try {
@@ -64,10 +71,12 @@ export class LeakController {
       const filters: any = {};
       if (status) filters.status = status;
       if (severity) filters.severity = severity;
-      if (limit) filters.limit = parseInt(limit as string);
+      const limitStr = limit as string;
+      if (limitStr) filters.limit = parseInt(limitStr);
       
-      if (bounds) {
-        const [north, south, east, west] = (bounds as string).split(',').map(parseFloat);
+      const boundsStr = bounds as string;
+      if (boundsStr) {
+        const [north, south, east, west] = boundsStr.split(',').map(parseFloat);
         filters.bounds = { north, south, east, west };
       }
 
@@ -98,7 +107,7 @@ export class LeakController {
   static async getLeakById(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const leak = await LeakService.getLeakById(id);
+      const leak = await LeakService.getLeakById(id as string);
 
       if (!leak) {
         return res.status(404).json({ error: 'Leak not found' });
@@ -117,7 +126,7 @@ export class LeakController {
       }
 
       const { id } = req.params;
-      await LeakService.upvoteLeak(id, req.user.userId);
+      await LeakService.upvoteLeak(id as string, req.user.userId);
 
       res.json({ 
         success: true, 
@@ -148,7 +157,7 @@ export class LeakController {
     const comment = await prisma.comment.create({
       data: {
         content: content.trim(),
-        leakId: id,
+        leakId: id as string,
         userId: req.user.userId
       },
       include: {
@@ -177,7 +186,7 @@ export class LeakController {
   
       await prisma.leakUpvote.deleteMany({
         where: {
-          leakId: id,
+          leakId: id as string,
           userId: req.user.userId
         }
       });
@@ -200,7 +209,6 @@ export class LeakController {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    // Only authorities can update status
     if (req.user.role !== 'AUTHORITY' && req.user.role !== 'ADMIN') {
       return res.status(403).json({ error: 'Forbidden' });
     }
@@ -213,27 +221,32 @@ export class LeakController {
       return res.status(400).json({ error: 'Invalid status' });
     }
 
-    const leak = await prisma.leak.findUnique({ where: { id } });
+    const leak = await prisma.leak.findUnique({ where: { id: id as string } });
     if (!leak) {
       return res.status(404).json({ error: 'Leak not found' });
     }
 
-    // Update leak status
+    // ✅ Get user name
+    const user = await prisma.user.findUnique({ 
+      where: { id: req.user.userId },
+      select: { name: true }
+    });
+
     const updatedLeak = await prisma.leak.update({
-      where: { id },
+      where: { id: id as string },
       data: {
         status,
         resolvedAt: status === 'RESOLVED' ? new Date() : null
       }
     });
 
-    // Add to status history
+    // ✅ Add to status history with user name
     await prisma.statusHistory.create({
       data: {
-        leakId: id,
+        leakId: id as string,
         oldStatus: leak.status,
         newStatus: status,
-        notes: `Status updated by ${req.user.role}`
+        notes: `Status updated by ${user?.name || 'Authority'}`
       }
     });
 
@@ -241,5 +254,5 @@ export class LeakController {
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
-  }
+}
 }

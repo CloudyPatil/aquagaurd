@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import path from 'path';
 
+
 dotenv.config();
 
 const app: Express = express();
@@ -53,10 +54,13 @@ app.get('/health', (req, res) => {
 import authRoutes from './routes/auth.routes';
 import leakRoutes from './routes/leak.routes';
 import analyticsRoutes from './routes/analytics.routes';
+import crewRoutes from './routes/crew.routes';
 
 app.use('/api/auth', authRoutes);
 app.use('/api/leaks', leakRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/crews', crewRoutes); // ✅ ADD THIS
+
 
 // 404 handler
 app.use((req, res) => {

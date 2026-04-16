@@ -3,6 +3,7 @@ import { ExifService } from './exif.service';
 import { HashService } from './hash.service';
 import { WaterLossCalculator } from '../utils/waterLoss.calculator';
 import { ClusterService } from './cluster.service';
+import path from 'path'; // ✅ ADD THIS LINE
 
 const prisma = new PrismaClient();
 
@@ -22,9 +23,11 @@ interface CreateLeakData {
 
 export class LeakService {
   static async createLeak(data: CreateLeakData): Promise<Leak> {
+    // Extract EXIF data
     const exifData = await ExifService.extractExif(data.photoPath);
     console.log('📸 EXIF Data:', exifData);
 
+    // Validate GPS match if EXIF has GPS
     if (exifData.gps) {
       const gpsValidation = await ExifService.validateGPSMatch(
         exifData.gps,
@@ -39,8 +42,10 @@ export class LeakService {
       }
     }
 
+    // Generate image hash
     const imageHash = await HashService.generateImageHash(data.photoPath);
 
+    // Check for duplicates
     const recentLeaks = await prisma.leak.findMany({
       where: {
         createdAt: {
@@ -57,6 +62,7 @@ export class LeakService {
 
     console.log('🔍 Duplicate Check:', duplicateCheck);
 
+    // Calculate water loss
     const waterLoss = WaterLossCalculator.calculate(
       data.severity,
       data.flowRate,
@@ -65,9 +71,10 @@ export class LeakService {
 
     console.log('💧 Water Loss:', waterLoss);
 
+    // ✅ FIXED: Create leak with correct path handling
     const leak = await prisma.leak.create({
       data: {
-        photoUrl: `/uploads/leaks/${path.basename(data.photoPath)}`, // ✅ FIXED PATH
+        photoUrl: `/uploads/leaks/${path.basename(data.photoPath)}`, // ✅ NOW path IS DEFINED
         photoHash: imageHash,
         exifData: exifData as any,
         latitude: data.latitude,
@@ -92,6 +99,7 @@ export class LeakService {
       }
     });
 
+    // Update user points (if not flagged)
     if (!leak.isFlagged) {
       await prisma.user.update({
         where: { id: data.reporterId },
@@ -101,17 +109,21 @@ export class LeakService {
       });
     }
 
+    // Process clustering
     const cluster = await ClusterService.processCluster(leak);
     if (cluster) {
       console.log('🔗 Leak added to cluster:', cluster.id);
     }
 
+    // Calculate priority score
     await this.updateLeakPriority(leak.id);
 
     return leak;
   }
 
+  // ... rest of the methods stay the same
   static async updateLeakPriority(leakId: string): Promise<void> {
+  try {
     const leak = await prisma.leak.findUnique({
       where: { id: leakId },
       include: {
@@ -128,16 +140,21 @@ export class LeakService {
 
     let score = 0;
 
+    // Base severity score
     const severityScores = { MINOR: 10, MODERATE: 25, SEVERE: 50, CRITICAL: 100 };
     score += severityScores[leak.severity];
 
+    // Upvotes
     score += leak.upvotes.length * 5;
 
+    // Water loss rate
     score += (leak.waterLossRate || 0) / 10;
 
+    // Time factor
     const hoursOld = (Date.now() - leak.createdAt.getTime()) / (1000 * 60 * 60);
     score += hoursOld * 0.5;
 
+    // Cluster bonus
     if (leak.cluster) {
       score += leak.cluster.leaks.length * 5;
     }
@@ -146,7 +163,11 @@ export class LeakService {
       where: { id: leakId },
       data: { priorityScore: Math.round(score) }
     });
+  } catch (error) {
+    console.error('Error updating leak priority:', error);
+    // Don't throw - just log the error
   }
+}
 
   static async getLeaks(filters: {
   status?: string;
@@ -231,47 +252,56 @@ export class LeakService {
   }
 
   static async getLeakById(leakId: string) {
-    return await prisma.leak.findUnique({
-      where: { id: leakId },
-      include: {
-        reporter: {
-          select: {
-            id: true,
-            name: true,
-            points: true,
-            trustScore: true
-          }
-        },
-        cluster: {
-          include: {
-            leaks: true
-          }
-        },
-        upvotes: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true
-              }
-            }
-          }
-        },
-        comments: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true
-              }
-            }
-          },
-          orderBy: { createdAt: 'desc' }
-        },
-        statusHistory: {
-          orderBy: { createdAt: 'desc' }
+  return await prisma.leak.findUnique({
+    where: { id: leakId },
+    include: {
+      reporter: {
+        select: {
+          id: true,
+          name: true, // ✅ Include name
+          points: true,
+          trustScore: true
         }
+      },
+      cluster: {
+        include: {
+          leaks: {
+            include: {
+              reporter: {
+                select: {
+                  id: true,
+                  name: true // ✅ Include name in cluster leaks
+                }
+              }
+            }
+          }
+        }
+      },
+      upvotes: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true // ✅ Include name in upvotes
+            }
+          }
+        }
+      },
+      comments: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true // ✅ Include name in comments
+            }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      },
+      statusHistory: {
+        orderBy: { createdAt: 'desc' }
       }
-    });
-  }
+    }
+  });
+}
 }

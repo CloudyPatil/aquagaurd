@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { MapPin, Clock, Droplets, ThumbsUp, MessageCircle, Send } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { Button } from './Button';
 import { leakAPI } from '../../services/api';
 import axios from 'axios';
 import { useAuthStore } from '../../stores/authStore';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
 
 interface LeakCardProps {
   leak: {
@@ -27,7 +26,6 @@ interface LeakCardProps {
 }
 
 export const LeakCard: React.FC<LeakCardProps> = ({ leak, onClick, onUpdate }) => {
-  const { user } = useAuthStore();
   const [isUpvoted, setIsUpvoted] = useState(false);
   const [upvoteCount, setUpvoteCount] = useState(leak._count.upvotes);
   const [showComments, setShowComments] = useState(false);
@@ -127,7 +125,6 @@ export const LeakCard: React.FC<LeakCardProps> = ({ leak, onClick, onUpdate }) =
           className="w-full h-full object-cover"
           onError={(e) => {
           const target = e.target as HTMLImageElement;
-     // ✅ BETTER FALLBACK WITH UNIQUE IMAGES
           target.src = `https://picsum.photos/seed/${leak.id}/400/300`;
           }}
         />

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Trophy, Plus, User } from 'lucide-react';
+import { Home, Trophy, Plus } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();

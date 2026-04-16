@@ -1,13 +1,14 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
 
 export const api = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json'
-  }
+  },
+  timeout: 60000
 });
 
 // Add token to requests
@@ -19,10 +20,12 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 errors
+// Handle errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    console.error('API Error:', error);
+    
     if (error.response?.status === 401) {
       useAuthStore.getState().logout();
       window.location.href = '/login';
@@ -30,6 +33,8 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// ... rest of API exports
 
 // Auth APIs
 export const authAPI = {

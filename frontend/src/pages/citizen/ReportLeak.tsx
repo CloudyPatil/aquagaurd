@@ -29,11 +29,9 @@ export const ReportLeak: React.FC = () => {
   const [stream, setStream] = useState<MediaStream | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // ✅ NEW: Handle file upload
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -43,13 +41,13 @@ export const ReportLeak: React.FC = () => {
     }
   };
 
-  // ✅ NEW: Open camera
   const handleOpenCamera = async () => {
     setShowCamera(true);
+    setError('');
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
         video: { 
-          facingMode: 'environment', // Use back camera on mobile
+          facingMode: 'environment',
           width: { ideal: 1920 },
           height: { ideal: 1080 }
         }
@@ -63,12 +61,11 @@ export const ReportLeak: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Camera error:', err);
-      setError('Failed to access camera. Please use "Upload Photo" instead.');
+      setError('Failed to access camera. Please use Upload Photo instead.');
       setShowCamera(false);
     }
   };
 
-  // ✅ NEW: Capture photo from camera
   const handleCapturePhoto = () => {
     if (!videoRef.current || !canvasRef.current) return;
 
@@ -94,7 +91,6 @@ export const ReportLeak: React.FC = () => {
     }
   };
 
-  // ✅ NEW: Close camera
   const handleCloseCamera = () => {
     if (stream) {
       stream.getTracks().forEach(track => track.stop());
@@ -108,6 +104,7 @@ export const ReportLeak: React.FC = () => {
       setError('Please enable location access');
       return;
     }
+    setError('');
     setStep(3);
   };
 
@@ -131,20 +128,28 @@ export const ReportLeak: React.FC = () => {
       data.append('description', formData.description);
       data.append('estimatedDuration', formData.estimatedDuration.toString());
 
+      console.log('Submitting leak report...');
+
       const response = await leakAPI.createLeak(data);
+
+      console.log('Leak created successfully:', response.data);
 
       await useAuthStore.getState().refreshUser();
 
-      navigate('/citizen/dashboard', {
-        state: { 
-          message: 'Leak reported successfully! +10 points',
-          leak: response.data.leak,
-          refreshData: true
-        }
-      });
+      setTimeout(() => {
+        navigate('/citizen/dashboard', {
+          state: { 
+            message: 'Leak reported successfully! +10 points',
+            leak: response.data.leak,
+            refreshData: true
+          }
+        });
+      }, 100);
 
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to report leak');
+      console.error('Submit error:', err);
+      const errorMessage = err?.response?.data?.error || err?.message || 'Failed to report leak';
+      setError(String(errorMessage));
     } finally {
       setIsSubmitting(false);
     }
@@ -152,7 +157,6 @@ export const ReportLeak: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      {/* Header */}
       <div className="bg-primary-500 text-white p-4">
         <div className="max-w-2xl mx-auto flex items-center gap-4">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-primary-600 rounded-lg">
@@ -165,7 +169,6 @@ export const ReportLeak: React.FC = () => {
         </div>
       </div>
 
-      {/* Progress Steps */}
       <div className="max-w-2xl mx-auto mt-6 px-4">
         <div className="flex items-center justify-between mb-8">
           {[1, 2, 3].map((s) => (
@@ -183,7 +186,6 @@ export const ReportLeak: React.FC = () => {
           ))}
         </div>
 
-        {/* STEP 1: Photo Capture/Upload */}
         {step === 1 && !showCamera && (
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-xl font-bold mb-4">📸 Add Leak Photo</h2>
@@ -199,7 +201,6 @@ export const ReportLeak: React.FC = () => {
 
             {!preview ? (
               <div className="space-y-4">
-                {/* ✅ OPTION 1: CAPTURE WITH CAMERA */}
                 <button
                   onClick={handleOpenCamera}
                   className="w-full bg-gradient-to-r from-primary-500 to-primary-600 text-white p-6 rounded-lg hover:from-primary-600 hover:to-primary-700 transition flex flex-col items-center gap-3 shadow-md"
@@ -211,7 +212,6 @@ export const ReportLeak: React.FC = () => {
                   </div>
                 </button>
 
-                {/* ✅ OPTION 2: UPLOAD FROM DEVICE */}
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   className="w-full bg-white border-2 border-primary-500 text-primary-600 p-6 rounded-lg hover:bg-primary-50 transition flex flex-col items-center gap-3"
@@ -223,35 +223,30 @@ export const ReportLeak: React.FC = () => {
                   </div>
                 </button>
 
-                {/* Hidden file inputs */}
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,image/heic,image/heif"
+                  accept="image/*"
                   onChange={handleFileChange}
                   className="hidden"
                 />
 
-                {/* Tips */}
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm">
-                  <p className="font-medium text-yellow-800 mb-2">📌 Tips for best results:</p>
+                  <p className="font-medium text-yellow-800 mb-2">📌 Tips:</p>
                   <ul className="list-disc list-inside text-yellow-700 space-y-1">
-                    <li>Enable GPS/Location on your device</li>
-                    <li>Take photo at the leak location</li>
+                    <li>Enable GPS/Location</li>
+                    <li>Take photo at leak location</li>
                     <li>Ensure good lighting</li>
-                    <li>Capture the water flow clearly</li>
-                    <li>Photo must be recent (within 24 hours)</li>
+                    <li>Capture water flow clearly</li>
                   </ul>
                 </div>
               </div>
             ) : (
-              // Preview uploaded/captured image
               <div>
                 <img src={preview} alt="Leak" className="w-full rounded-lg mb-4 max-h-96 object-cover" />
                 <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
-                  <p className="text-green-800 text-sm flex items-center gap-2">
-                    <span className="text-xl">✅</span>
-                    Photo loaded! Size: {((image?.size || 0) / 1024).toFixed(0)} KB
+                  <p className="text-green-800 text-sm">
+                    ✅ Photo loaded! Size: {((image?.size || 0) / 1024).toFixed(0)} KB
                   </p>
                 </div>
                 <div className="flex gap-3">
@@ -268,7 +263,6 @@ export const ReportLeak: React.FC = () => {
           </div>
         )}
 
-        {/* ✅ CAMERA VIEW */}
         {showCamera && (
           <div className="bg-white rounded-lg shadow-md p-6">
             <div className="flex items-center justify-between mb-4">
@@ -289,16 +283,6 @@ export const ReportLeak: React.FC = () => {
                 className="w-full h-auto"
                 style={{ maxHeight: '60vh' }}
               />
-              
-              {/* Camera overlay guide */}
-              <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute inset-4 border-2 border-white/50 rounded-lg"></div>
-                <div className="absolute bottom-4 left-0 right-0 text-center">
-                  <div className="bg-black/50 text-white px-4 py-2 rounded-lg inline-block text-sm">
-                    Position leak within the frame
-                  </div>
-                </div>
-              </div>
             </div>
 
             <canvas ref={canvasRef} className="hidden" />
@@ -316,17 +300,12 @@ export const ReportLeak: React.FC = () => {
                 className="flex-1 bg-green-500 hover:bg-green-600"
               >
                 <Camera size={20} className="mr-2" />
-                Capture Photo
+                Capture
               </Button>
             </div>
-
-            <p className="text-xs text-gray-500 text-center mt-3">
-              Make sure you're at the leak location for accurate GPS
-            </p>
           </div>
         )}
 
-        {/* STEP 2: GPS Location (same as before) */}
         {step === 2 && (
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-xl font-bold mb-4">📍 Confirm Location</h2>
@@ -340,7 +319,7 @@ export const ReportLeak: React.FC = () => {
 
             {gpsError && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-                <p className="text-red-800">❌ {gpsError}</p>
+                <p className="text-red-800">{gpsError}</p>
                 <Button onClick={getLocation} variant="secondary" className="mt-3">
                   Try Again
                 </Button>
@@ -354,9 +333,6 @@ export const ReportLeak: React.FC = () => {
                   <p className="text-sm text-green-700 mt-1">
                     Lat: {location.latitude.toFixed(6)}, Lng: {location.longitude.toFixed(6)}
                   </p>
-                  <p className="text-xs text-green-600 mt-1">
-                    Accuracy: ±{Math.round(location.accuracy)}m
-                  </p>
                 </div>
 
                 <Button onClick={() => setStep(3)} className="w-full">
@@ -367,7 +343,6 @@ export const ReportLeak: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 3: Leak Details (keep as before) */}
         {step === 3 && (
           <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-md p-6 space-y-6">
             <h2 className="text-xl font-bold">📝 Leak Details</h2>
@@ -401,13 +376,11 @@ export const ReportLeak: React.FC = () => {
                     key={sev}
                     type="button"
                     onClick={() => setFormData({ ...formData, severity: sev })}
-                    className={`
-                      p-3 rounded-lg text-sm font-medium transition
-                      ${formData.severity === sev
+                    className={`p-3 rounded-lg text-sm font-medium transition ${
+                      formData.severity === sev
                         ? 'bg-primary-500 text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }
-                    `}
+                    }`}
                   >
                     {sev}
                   </button>
@@ -420,11 +393,11 @@ export const ReportLeak: React.FC = () => {
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full p-3 border border-gray-300 rounded-lg"
               >
                 <option value="PIPE_BURST">Pipe Burst</option>
                 <option value="TAP_LEAK">Tap Leak</option>
-                <option value="UNDERGROUND">Underground Leak</option>
+                <option value="UNDERGROUND">Underground</option>
                 <option value="VALVE_LEAK">Valve Leak</option>
                 <option value="METER_LEAK">Meter Leak</option>
                 <option value="OTHER">Other</option>
@@ -439,13 +412,11 @@ export const ReportLeak: React.FC = () => {
                     key={flow}
                     type="button"
                     onClick={() => setFormData({ ...formData, flowRate: flow })}
-                    className={`
-                      p-3 rounded-lg text-sm font-medium transition
-                      ${formData.flowRate === flow
+                    className={`p-3 rounded-lg text-sm font-medium transition ${
+                      formData.flowRate === flow
                         ? 'bg-primary-500 text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }
-                    `}
+                    }`}
                   >
                     {flow}
                   </button>

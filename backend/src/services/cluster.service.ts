@@ -35,9 +35,11 @@ export class ClusterService {
   }
 
   static async processCluster(leak: Leak): Promise<Cluster | null> {
+  try {
     const nearbyLeaks = await this.findNearbyLeaks(leak.latitude, leak.longitude);
 
     if (nearbyLeaks.length === 0) {
+      console.log('No nearby leaks found for clustering');
       return null;
     }
 
@@ -70,6 +72,7 @@ export class ClusterService {
       });
 
       await this.updateClusterPriority(updatedCluster.id);
+      console.log('✅ Leak added to existing cluster:', updatedCluster.id);
       return updatedCluster;
     } else {
       const allLeaksInCluster = [...nearbyLeaks, leak];
@@ -96,9 +99,15 @@ export class ClusterService {
       });
 
       await this.updateClusterPriority(cluster.id);
+      console.log('✅ New cluster created:', cluster.id);
       return cluster;
     }
+  } catch (error) {
+    console.error('❌ Cluster processing error:', error);
+    // Don't throw - clustering is optional
+    return null;
   }
+}
 
   private static calculateCentroidLat(leaks: Leak[]): number {
     const sum = leaks.reduce((acc, leak) => acc + leak.latitude, 0);

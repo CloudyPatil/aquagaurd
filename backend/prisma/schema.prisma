@@ -9,7 +9,6 @@ datasource db {
   extensions = [postgis]
 }
 
-// User model
 model User {
   id          String   @id @default(uuid())
   phone       String?  @unique
@@ -20,7 +19,6 @@ model User {
   trustScore  Float    @default(100.0)
   isActive    Boolean  @default(true)
   
-  // Relationships
   leaksReported Leak[]       @relation("ReportedLeaks")
   upvotes       LeakUpvote[]
   comments      Comment[]
@@ -32,58 +30,47 @@ model User {
   @@index([email])
 }
 
-// Leak report model
 model Leak {
   id              String      @id @default(uuid())
   
-  // Location data (stored as JSON for PostGIS)
   latitude        Float
   longitude       Float
   address         String
   landmark        String?
   
-  // Media
   photoUrl        String
-  photoHash       String?     // For duplicate detection
+  photoHash       String?
   exifData        Json?
   
-  // Leak details
   severity        Severity
   category        LeakCategory @default(PIPE_BURST)
   flowRate        FlowRate
   description     String?
-  estimatedDuration Int?      // in hours
+  estimatedDuration Int?
   
-  // Status tracking
   status          Status      @default(REPORTED)
   priorityScore   Int         @default(0)
   
-  // Water loss calculations
-  waterLossRate   Float?      // liters/hour
-  estimatedCost   Float?      // in rupees
+  waterLossRate   Float?
+  estimatedCost   Float?
   
-  // Clustering
   clusterId       String?
   cluster         Cluster?    @relation(fields: [clusterId], references: [id])
   
-  // Relationships
   reporterId      String
   reporter        User        @relation("ReportedLeaks", fields: [reporterId], references: [id])
   
   assignedCrewId  String?
-  assignedCrew    Crew?       @relation(fields: [assignedCrewId], references: [id])
+  assignedCrew    Crew?       @relation("AssignedLeaks", fields: [assignedCrewId], references: [id])
   
   upvotes         LeakUpvote[]
   comments        Comment[]
   statusHistory   StatusHistory[]
   
-  // Resolution
   resolvedAt      DateTime?
-  resolvedByCrewId String?
   resolutionPhotoUrl String?
   resolutionNotes String?
   
-  // Fraud detection
   isFlagged       Boolean     @default(false)
   flagReason      String?
   
@@ -95,26 +82,20 @@ model Leak {
   @@index([reporterId])
   @@index([clusterId])
   @@index([createdAt])
+  @@index([assignedCrewId])
 }
 
-// Cluster model (groups nearby leaks)
 model Cluster {
   id              String   @id @default(uuid())
   
-  // Centroid location
   centerLatitude  Float
   centerLongitude Float
-  radius          Float    @default(100.0) // in meters
+  radius          Float    @default(100.0)
   
-  // Cluster details
   leaks           Leak[]
   totalReports    Int      @default(0)
   priorityScore   Int      @default(0)
   status          Status   @default(REPORTED)
-  
-  // Assignment
-  assignedCrewId  String?
-  assignedCrew    Crew?    @relation(fields: [assignedCrewId], references: [id])
   
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -123,29 +104,22 @@ model Cluster {
   @@index([centerLatitude, centerLongitude])
 }
 
-// Crew/Worker model
 model Crew {
   id              String   @id @default(uuid())
   name            String
   phone           String   @unique
   email           String?
   
-  // Current location
   currentLatitude  Float?
   currentLongitude Float?
   
-  // Status
   availability    Boolean  @default(true)
-  expertise       String[] // e.g., ["PIPE_BURST", "TAP_LEAK"]
+  expertise       String[]
   
-  // Relationships
-  assignedLeaks   Leak[]
-  assignedClusters Cluster[]
-  workHistory     StatusHistory[]
+  assignedLeaks   Leak[]   @relation("AssignedLeaks")
   
-  // Performance metrics
   totalResolved   Int      @default(0)
-  avgResponseTime Float?   // in hours
+  avgResponseTime Float?
   rating          Float    @default(5.0)
   
   createdAt       DateTime @default(now())
@@ -155,7 +129,6 @@ model Crew {
   @@index([availability])
 }
 
-// Upvote system
 model LeakUpvote {
   id        String   @id @default(uuid())
   
@@ -171,7 +144,6 @@ model LeakUpvote {
   @@index([leakId])
 }
 
-// Comments
 model Comment {
   id        String   @id @default(uuid())
   content   String   @db.VarChar(200)
@@ -187,7 +159,6 @@ model Comment {
   @@index([leakId])
 }
 
-// Status history tracking
 model StatusHistory {
   id          String   @id @default(uuid())
   
@@ -196,10 +167,6 @@ model StatusHistory {
   
   oldStatus   Status
   newStatus   Status
-  
-  changedBy   String?
-  crew        Crew?    @relation(fields: [changedBy], references: [id])
-  
   notes       String?
   
   createdAt   DateTime @default(now())
@@ -207,10 +174,9 @@ model StatusHistory {
   @@index([leakId])
 }
 
-// OTP storage
 model OTP {
   id        String   @id @default(uuid())
-  identifier String  // phone or email
+  identifier String
   code      String
   expiresAt DateTime
   verified  Boolean  @default(false)
@@ -221,7 +187,6 @@ model OTP {
   @@index([expiresAt])
 }
 
-// Enums
 enum Role {
   CITIZEN
   AUTHORITY
@@ -254,8 +219,8 @@ enum LeakCategory {
 }
 
 enum FlowRate {
-  DRIP        // < 10 L/hour
-  STREAM      // 10-100 L/hour
-  GUSH        // 100-500 L/hour
-  FLOOD       // > 500 L/hour
+  DRIP
+  STREAM
+  GUSH
+  FLOOD
 }

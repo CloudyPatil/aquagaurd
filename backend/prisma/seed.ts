@@ -50,17 +50,19 @@ function randomElement<T>(array: T[]): T {
 async function main() {
   console.log('🌱 Starting seed...\n');
 
-  // Clear existing data
+  // ✅ FIXED: Clear ALL data including authority users
   console.log('🗑️  Clearing existing data...');
   await prisma.leakUpvote.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.statusHistory.deleteMany();
   await prisma.leak.deleteMany();
   await prisma.cluster.deleteMany();
-  await prisma.user.deleteMany({ where: { role: 'CITIZEN' } });
+  await prisma.crew.deleteMany(); // ✅ Clear crews
+  await prisma.user.deleteMany(); // ✅ Clear ALL users (including authority)
+  await prisma.oTP.deleteMany();
   console.log('✅ Cleared\n');
 
-  // Create users
+  // Create citizen users
   console.log('👥 Creating users...');
   const users = [];
   for (let i = 0; i < 15; i++) {
@@ -78,10 +80,11 @@ async function main() {
   }
   console.log(`✅ Created ${users.length} citizen users\n`);
 
-  // Create authority user
+  // ✅ FIXED: Create authority user with unique phone
+  console.log('👮 Creating authority user...');
   await prisma.user.create({
     data: {
-      name: 'Harshal Patil',
+      name: 'Authority Admin',
       email: 'weblumeofficial@gmail.com',
       phone: '7208317436',
       role: 'AUTHORITY',
@@ -90,6 +93,36 @@ async function main() {
     }
   });
   console.log('✅ Created authority user\n');
+
+  // Create crews
+  console.log('👷 Creating crews...');
+  const crews = [];
+  const crewNames = [
+    'Rajesh Kumar - Team A',
+    'Suresh Patil - Team B',
+    'Amit Sharma - Team C',
+    'Vijay Singh - Team D',
+    'Prakash Desai - Team E'
+  ];
+
+  for (let i = 0; i < 5; i++) {
+    const crew = await prisma.crew.create({
+      data: {
+        name: crewNames[i],
+        phone: `99${(10000000 + i).toString().slice(0, 8)}`,
+        email: `crew${i + 1}@aquaguard.com`,
+        availability: true,
+        expertise: ['PIPE_BURST', 'TAP_LEAK', 'UNDERGROUND'],
+        currentLatitude: randomInRange(MUMBAI_BOUNDS.south, MUMBAI_BOUNDS.north),
+        currentLongitude: randomInRange(MUMBAI_BOUNDS.west, MUMBAI_BOUNDS.east),
+        totalResolved: Math.floor(Math.random() * 50),
+        avgResponseTime: 2 + Math.random() * 3,
+        rating: 4 + Math.random()
+      }
+    });
+    crews.push(crew);
+  }
+  console.log(`✅ Created ${crews.length} crews\n`);
 
   // Create leaks
   console.log('💧 Creating leaks...');
@@ -114,6 +147,9 @@ async function main() {
     const waterLossRate = waterLossRates[flowRate][severity];
     const estimatedCost = waterLossRate * 24 * 30 * 0.05;
 
+    // ✅ Assign some leaks to crews
+    const assignedCrewId = (i % 3 === 0) ? randomElement(crews).id : undefined;
+
     const leak = await prisma.leak.create({
       data: {
         photoUrl: `/uploads/leaks/sample-${(i % 5) + 1}.jpg`,
@@ -132,6 +168,7 @@ async function main() {
         status,
         priorityScore: Math.floor(Math.random() * 500),
         reporterId: randomElement(users).id,
+        assignedCrewId,
         createdAt: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000),
         resolvedAt: status === 'RESOLVED' ? new Date() : undefined
       }
@@ -188,7 +225,6 @@ async function main() {
 
     clusters.push(cluster);
 
-    // Assign leaks to cluster
     const nearbyLeaks = leaks.slice(i * 3, i * 3 + 3);
     await prisma.leak.updateMany({
       where: {
@@ -228,10 +264,11 @@ async function main() {
   console.log('🎉 Seed completed successfully!\n');
   console.log('📊 Summary:');
   console.log(`   👥 Users: ${users.length + 1} (including 1 authority)`);
+  console.log(`   👷 Crews: ${crews.length}`);
   console.log(`   💧 Leaks: ${leaks.length}`);
   console.log(`   🔗 Clusters: ${clusters.length}`);
   console.log('\n🔑 Login Credentials:');
-  console.log('   Citizen: saurabhhumane125@gmail.com');
+  console.log('   Citizen: kumbharprashant@gmail.com');
   console.log('   Authority: weblumeofficial@gmail.com');
   console.log('   (Use OTP login - check your email)\n');
 }

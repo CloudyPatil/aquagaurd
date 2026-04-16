@@ -1,17 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Droplets, TrendingUp, Award, LogOut } from 'lucide-react';
+import { Plus, Droplets, TrendingUp, Award, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/shared/Button';
 import { StatCard } from '../../components/shared/StatCard';
 import { LeakCard } from '../../components/shared/LeakCard';
 import { Map } from '../../components/shared/Map';
+import { LeaderboardPreview } from '../../components/citizen/LeaderboardPreview';
 import { useAuthStore } from '../../stores/authStore';
 import { useLeakStore } from '../../stores/leakStore';
 import { leakAPI } from '../../services/api';
 import axios from 'axios';
-import { LeaderboardPreview } from '../../components/citizen/LeaderboardPreview';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
 
 export const CitizenDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +23,8 @@ export const CitizenDashboard: React.FC = () => {
   const [recentLeaks, setRecentLeaks] = useState<any[]>([]);
   const [mapCenter, setMapCenter] = useState<[number, number]>([19.0760, 72.8777]);
   const [successMessage, setSuccessMessage] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState(new Date());
 
   useEffect(() => {
     if (location.state?.message) {
@@ -30,30 +32,16 @@ export const CitizenDashboard: React.FC = () => {
       setTimeout(() => setSuccessMessage(''), 5000);
     }
 
-    // ✅ REFRESH DATA IF FLAG IS SET
     if (location.state?.refreshData) {
       fetchData();
-      // Clear the state to prevent infinite refresh
       window.history.replaceState({}, document.title);
     }
   }, [location]);
 
-  useEffect(() => {
-    fetchData();
-    
-    // ✅ AUTO-REFRESH EVERY 30 SECONDS
-    const interval = setInterval(() => {
-      fetchData();
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-
-      // ✅ REFRESH USER DATA
+      
       await refreshUser();
 
       const [statsRes, leaksRes] = await Promise.all([
@@ -66,6 +54,7 @@ export const CitizenDashboard: React.FC = () => {
       setUserStats(statsRes.data);
       setRecentLeaks(leaksRes.data.leaks);
       setLeaks(leaksRes.data.leaks);
+      setLastUpdate(new Date());
 
       if (leaksRes.data.leaks.length > 0) {
         const firstLeak = leaksRes.data.leaks[0];
@@ -76,19 +65,25 @@ export const CitizenDashboard: React.FC = () => {
       console.error('Failed to fetch data:', error);
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
-  };
+  }, [refreshUser, setLeaks, setLoading]);
 
-  // ... rest of component
-
-  const handleUpvote = async (leakId: string) => {
-    try {
-      await leakAPI.upvoteLeak(leakId);
+  useEffect(() => {
+    fetchData();
+    
+    const interval = setInterval(() => {
       fetchData();
-    } catch (error: any) {
-      alert(error.response?.data?.error || 'Failed to upvote');
-    }
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [fetchData]);
+
+  const handleManualRefresh = () => {
+    setIsRefreshing(true);
+    fetchData();
   };
+
 
   const handleLogout = () => {
     logout();
@@ -109,7 +104,7 @@ export const CitizenDashboard: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold mb-1">Welcome back, {user?.name}! 👋</h1>
+              <h1 className="text-3xl font-bold mb-1">Welcome back, {user?.name}!</h1>
               <p className="text-primary-100">Together, we're saving every drop</p>
             </div>
             <div className="flex items-center gap-4">
@@ -129,9 +124,23 @@ export const CitizenDashboard: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 py-8">
         {successMessage && (
           <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-            <p className="text-green-800 font-medium">✅ {successMessage}</p>
+            <p className="text-green-800 font-medium">{successMessage}</p>
           </div>
         )}
+
+        <div className="flex items-center justify-between mb-6">
+          <div className="text-sm text-gray-500">
+            Last updated: {lastUpdate.toLocaleTimeString()}
+          </div>
+          <button
+            onClick={handleManualRefresh}
+            disabled={isRefreshing}
+            className="flex items-center gap-2 px-4 py-2 text-sm text-primary-600 hover:bg-primary-50 rounded-lg transition"
+          >
+            <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
+            {isRefreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard
@@ -173,7 +182,7 @@ export const CitizenDashboard: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          <h2 className="text-xl font-bold mb-4">📍 Leaks Near You</h2>
+          <h2 className="text-xl font-bold mb-4">Leaks Near You</h2>
           <Map
             center={mapCenter}
             zoom={12}
@@ -189,31 +198,25 @@ export const CitizenDashboard: React.FC = () => {
         </div>
 
         <div className="mb-8">
-          <h2 className="text-2xl font-bold mb-6">Recent Leak Reports</h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold">Recent Leak Reports</h2>
+            <span className="text-sm text-gray-500">
+              {recentLeaks.length} active leaks
+            </span>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {recentLeaks.slice(0, 6).map(leak => (
               <LeakCard
                 key={leak.id}
                 leak={leak}
                 onClick={() => {}}
-                onUpvote={() => handleUpvote(leak.id)}
+                onUpdate={fetchData}
               />
             ))}
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold">🏆 Top Contributors</h2>
-            <button 
-              onClick={() => navigate('/citizen/leaderboard')}
-              className="text-sm text-primary-500 hover:underline"
-            >
-              View Full Leaderboard →
-            </button>
-          </div>
-          <LeaderboardPreview />
-        </div>
+        <LeaderboardPreview />
       </div>
     </div>
   );

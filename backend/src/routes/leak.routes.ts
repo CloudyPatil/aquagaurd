@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { LeakController } from '../controllers/leak.controller';
-import { authenticate } from '../middleware/auth.middleware';
 import { upload } from '../config/multer.config';
 import { prisma } from '../index';
 import { authenticate, authorizeRole } from '../middleware/auth.middleware';
